@@ -1,0 +1,30 @@
+Creating an Arduino sketch and python client for Waveshare ESP32-s3 PoE ETH ("ESP32") https://www.waveshare.com/esp32-s3-eth.htm
+
+The overall purpose of the ESP32 program is to log temperature, humidity, and pressure data from an attached I2C device (BME280 from Bosch, implemented similar to https://www.digikey.com/en/products/detail/adafruit-industries-llc/2652/5604372) and return stored values on request via UDP protocol. The Python client program is run from a Linux environment and is used to send and receive UDP commands and data to and from the ESP32. 
+
+The ESP32 is powered by Power over Ethernet, but will communicate via WiFi. The BME280 board is connected to 3.3V, GND, and two appropriate IO pins on the Waveshare board for SDA and SCL (I'll let you pick which pins.)
+
+Communication on WiFi uses static IP 192.168.1.9, Gateway 192.168.1.1, DNS 192.168.1.2. The network ID and passphrase should be configurable via an include file that does not get checked into the git repository.
+
+An example of the UDP protocol to use can be found in the Python program pclient.y located here https://github.com/jmoonware/anemometer/tree/main/src/anemometer. The pclient.py program defines the commands for a particular device in picoxface.py. Create a new python client based on these files, where the following commands are implemented in the client:
+
+	PCOMMAND_RESERVED - not implemented
+	PCOMMAND_STATUS - returns uptime (time since reboot in seconds), packet count, and ESP32 sketch version (configured in the sketch code)
+	PCOMMAND_UPTIME - returns just the uptime (time since reboot in seconds)
+	PCOMMAND_READ_BME_VALS - the temperature (C), humidity (%), and pressure (mmHg) values from the last read of the BME280 device
+	PCOMMAND_READ_LAST_ERR - error values
+	PCOMMAND_NUM_READ_COMMANDS - placeholder
+	PCOMMAND_SET_THP_UPDATE_TIME - sets the time between BME280 reads, in seconds (default 60 s)
+	PCOMMAND_REBOOT - reboots device
+
+Note that NUM_READ_COMMANDS is a placeholder that defines the overall number of READ commands (commands that read values, but don't set any values on the ESP32 device), not an actual command to be implemented.
+
+The ESP32 responds to queries via UDP protocol over WiFi. An example of the protocol, implemented on an RP2040, can be found in this sketch: https://github.com/jmoonware/anemometer/blob/main/anecom/anecom.ino. 
+
+The ESP32 should implement a watchdog timer with a configurable timeout (in a #define). If the watchdog triggers, the device should reboot.
+
+When not servicing interrupts, the device will be in a state-machine loop, where it will determine which actions to take on each pass via various elapsed times. In addition to updating the BME280 readings periodically and resetting the watchdog, the device should check the WiFi status every minute and attempt to reconnect if not connected. This loop should also blink the green LED on the ESP32 board every second. If WiFi is not connected, the red LED should blink right after the green LED at the same update rate. 
+
+ 
+
+
